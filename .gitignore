@@ -1,0 +1,29 @@
+# Installed packages and build output
+node_modules
+.next
+out
+coverage
+next-env.d.ts
+*.tsbuildinfo
+
+# Secrets
+.env*
+!.env.example
+
+# Hosting and local tools
+.vercel
+.claude
+.mcp.json
+.taste-skill
+
+# Logs, system and editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode
+.idea
+
+# Source material the site does not need to run
+assets-src
+docs
+concept.mp4
