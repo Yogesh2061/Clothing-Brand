@@ -2,11 +2,13 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { hrefOf, productById } from '@/data/catalog'
+import { hrefOf } from '@/data/catalog'
 import { money } from '@/data/brand'
 import { MAX_QTY, totalOf, useBag } from '@/lib/bag'
+import { useProducts } from './Shop'
 
 export function BagDrawer() {
+  const { byId } = useProducts()
   const { lines, open, setOpen, setQty } = useBag()
   const ref = useRef<HTMLDialogElement>(null)
   const path = usePathname()
@@ -40,7 +42,7 @@ export function BagDrawer() {
           <>
             <ul className="bag-lines">
               {lines.map((l) => {
-                const p = productById(l.id)
+                const p = byId(l.id)
                 if (!p) return null
                 return (
                   <li key={l.id + l.size}>
@@ -60,7 +62,7 @@ export function BagDrawer() {
               })}
             </ul>
             <div className="bag-foot">
-              <p><span>Total</span><span>{money(totalOf(lines))}</span></p>
+              <p><span>Total</span><span>{money(totalOf(lines, byId))}</span></p>
               <button className="buy" onClick={() => setNote('Checkout is not set up yet.')}>Check out</button>
               <p role="status" className="bag-note">{note}</p>
             </div>

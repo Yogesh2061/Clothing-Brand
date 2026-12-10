@@ -1,21 +1,26 @@
 'use client'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { clothing, hrefOf, sneakers } from '@/data/catalog'
+import { hrefOf } from '@/data/catalog'
 import { money } from '@/data/brand'
 import { useBag } from '@/lib/bag'
+import { outfitParts } from '@/lib/sections'
 import { wrap } from '@/lib/stage'
+import { useProducts } from './Shop'
 
-const parts = [
-  { key: 'top', word: 'top', name: 'Top', list: clothing.filter((p) => !p.clips), start: 0 },
-  { key: 'leg', word: 'trousers', name: 'Trousers', list: clothing.filter((p) => p.clips), start: 0 },
-  { key: 'shoe', word: 'sneakers', name: 'Sneakers', list: sneakers, start: 0 },
-]
+type Part = ReturnType<typeof outfitParts>[number]
 
 /** Dress one figure: pick a top, trousers and sneakers, choose sizes, and buy the lot. */
 export function Outfit() {
-  const [at, setAt] = useState(parts.map((p) => p.start))
+  const { products } = useProducts()
+  const parts = useMemo(() => outfitParts(products), [products])
+  // One kind of thing is not an outfit.
+  return parts.length > 1 ? <Dresser key={parts.map((p) => p.key + p.list.length).join()} parts={parts} /> : null
+}
+
+function Dresser({ parts }: { parts: Part[] }) {
+  const [at, setAt] = useState(parts.map(() => 0))
   const [way, setWay] = useState(1)
   // Kept per part, so a size stays chosen while you try other pieces.
   const [sizes, setSizes] = useState<(string | undefined)[]>(parts.map(() => undefined))
@@ -71,8 +76,10 @@ export function Outfit() {
                 <img src={picked[i].front} alt={picked[i].name} width={1200} height={part.key === 'shoe' ? 860 : 1440} draggable={false} />
               </motion.span>
             </AnimatePresence>
+            {part.list.length > 1 && <>
             <button className="flick" data-dir="back" onClick={() => step(i, -1)} aria-label={`Previous ${part.word}`}><Arrow back /></button>
             <button className="flick" onClick={() => step(i, 1)} aria-label={`Next ${part.word}`}><Arrow /></button>
+            </>}
           </div>
         ))}
       </div>

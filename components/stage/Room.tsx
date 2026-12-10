@@ -1,22 +1,18 @@
 'use client'
 import { useEffect, useMemo } from 'react'
-import { useFrame, useLoader, useThree } from '@react-three/fiber'
+import { useLoader, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { Kind } from '@/data/catalog'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { rig } from './rig'
 
 const wallBump = new THREE.Vector2(0.9, 0.9)
 
-const looks = {
-  clothing: { wall: '#7d3533', key: '#ffe8cd', left: '#ff8a66', right: '#ffc58a', env: 0.07 },
-  sneakers: { wall: '#2c5561', key: '#e8f6ff', left: '#4fb4d8', right: '#bfe6ff', env: 0.22 },
-} as const
+const look = { wall: '#7d3533', key: '#ffe8cd', left: '#ff8a66', right: '#ffc58a' }
+const lamps = [5, 5]
 
-export function Room({ kind }: { kind: Kind }) {
-  const look = looks[kind]
+const WALL = { w: 14, h: 9, y: 0.2, z: -1.15 }
+
+export function Room() {
   const [map, normalMap] = useLoader(THREE.TextureLoader, ['/room/plaster.webp', '/room/plaster-n.webp'])
-  const gl = useThree((s) => s.gl)
-  const scene = useThree((s) => s.scene)
   const target = useMemo(() => new THREE.Object3D(), [])
 
   useMemo(() => {
@@ -24,30 +20,20 @@ export function Room({ kind }: { kind: Kind }) {
     map.anisotropy = 8
     for (const t of [map, normalMap]) {
       t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping
-      t.repeat.set(3, 1.7)
+      // The wall shows the middle of a picture three times as wide as it is.
+      t.repeat.set((3 * WALL.w) / 24, 1.7)
+      t.offset.x = (3 * (24 - WALL.w)) / 48
     }
   }, [map, normalMap])
 
   useEffect(() => {
-    const pmrem = new THREE.PMREMGenerator(gl)
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04)
-    scene.environment = env.texture
-    pmrem.dispose()
-    return () => {
-      scene.environment = null
-      env.dispose()
-    }
-  }, [gl, scene])
-  useEffect(() => {
-    scene.environmentIntensity = look.env
-  }, [scene, look])
+    rig.reshade = true
+    rig.wake()
+  }, [])
 
   return (
     <>
-      <mesh position={[0, 0.2, -1.15]} receiveShadow>
-        <planeGeometry args={[24, 9]} />
-        <meshLambertMaterial map={map} normalMap={normalMap} normalScale={wallBump} color={look.wall} />
-      </mesh>
+      <Wall map={map} normalMap={normalMap} />
 
       <primitive object={target} position={[0, -0.1, -0.4]} />
       <spotLight
@@ -67,44 +53,55 @@ export function Room({ kind }: { kind: Kind }) {
         shadow-camera-far={10}
       />
       {/* A low lamp from the left, so folds have a lit side and a dark side. */}
-      <pointLight position={[-3.2, 0.6, 2.2]} color={look.left} intensity={kind === 'sneakers' ? 14 : 5} distance={8} />
-      <pointLight position={[3.6, 1.8, 1.4]} color={look.right} intensity={kind === 'sneakers' ? 12 : 5} distance={7} />
-      <Dust />
+      <pointLight position={[-3.2, 0.6, 2.2]} color={look.left} intensity={lamps[0]} distance={8} />
+      <pointLight position={[3.6, 1.8, 1.4]} color={look.right} intensity={lamps[1]} distance={7} />
     </>
   )
 }
 
-function Dust({ count = 70 }: { count?: number }) {
-  const { geometry, material } = useMemo(() => {
-    const p = new Float32Array(count * 3)
-    for (let i = 0; i < count; i++) p.set([(Math.random() - 0.5) * 5, (Math.random() - 0.5) * 4.4, Math.random() * 2.2 - 0.4], i * 3)
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.BufferAttribute(p, 3))
-    const c = document.createElement('canvas')
-    c.width = c.height = 32
-    const g = c.getContext('2d')!
-    const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16)
-    grad.addColorStop(0, '#fff')
-    grad.addColorStop(1, '#fff0')
-    g.fillStyle = grad
-    g.fillRect(0, 0, 32, 32)
-    const material = new THREE.PointsMaterial({
-      map: new THREE.CanvasTexture(c), size: 0.026, color: '#ffd9a8', transparent: true, opacity: 0.4,
-      depthWrite: false, blending: THREE.AdditiveBlending,
-    })
-    return { geometry, material }
-  }, [count])
+type WallProps = { map: THREE.Texture; normalMap: THREE.Texture }
 
-  useFrame(({ clock }, dt) => {
-    const p = geometry.attributes.position as THREE.BufferAttribute
-    const t = clock.elapsedTime
-    for (let i = 0; i < count; i++) {
-      let y = p.getY(i) - dt * 0.035
-      if (y < -2.3) y = 2.3
-      p.setY(i, y)
-      p.setX(i, p.getX(i) + Math.sin(t * 0.4 + i) * dt * 0.03)
-    }
-    p.needsUpdate = true
-  })
-  return <points geometry={geometry} material={material} />
+/** Nothing about the lit wall ever moves except the shadow on it, so it is painted once and reused as a plain picture. */
+function Wall({ map, normalMap }: WallProps) {
+  const gl = useThree((s) => s.gl)
+  const painted = useMemo(() => {
+    const scene = new THREE.Scene()
+    const plane = new THREE.PlaneGeometry(WALL.w, WALL.h)
+    const plaster = new THREE.MeshLambertMaterial({ map, normalMap, normalScale: wallBump, color: look.wall })
+    const mesh = new THREE.Mesh(plane, plaster)
+    mesh.position.set(0, WALL.y, WALL.z)
+    const key = new THREE.SpotLight(look.key, 420, 0, 0.33, 1, 2)
+    key.position.set(0.7, 5.4, 4.6)
+    key.target.position.set(0, -0.1, -0.4)
+    const left = new THREE.PointLight(look.left, lamps[0], 8)
+    left.position.set(-3.2, 0.6, 2.2)
+    const right = new THREE.PointLight(look.right, lamps[1], 7)
+    right.position.set(3.6, 1.8, 1.4)
+    scene.add(mesh, key, key.target, left, right)
+    const eye = new THREE.OrthographicCamera(-WALL.w / 2, WALL.w / 2, WALL.h / 2, -WALL.h / 2, 0.1, 10)
+    eye.position.set(0, WALL.y, 2)
+
+    const target = new THREE.WebGLRenderTarget(2048, 1316, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
+    const before = gl.getRenderTarget()
+    gl.setRenderTarget(target)
+    gl.render(scene, eye)
+    gl.setRenderTarget(before)
+    plane.dispose()
+    plaster.dispose()
+    return target
+  }, [gl, map, normalMap])
+  useEffect(() => () => painted.dispose(), [painted])
+
+  return (
+    <group position={[0, WALL.y, WALL.z]}>
+      <mesh>
+        <planeGeometry args={[WALL.w, WALL.h]} />
+        <meshBasicMaterial map={painted.texture} />
+      </mesh>
+      <mesh position={[0, -0.2, 0.01]} receiveShadow>
+        <planeGeometry args={[5, 5]} />
+        <shadowMaterial opacity={0.8} />
+      </mesh>
+    </group>
+  )
 }

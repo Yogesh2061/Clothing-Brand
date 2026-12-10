@@ -277,10 +277,17 @@ export async function fromPhotos({ front, back, fit }) {
   const out = {}
   const masks = {}
   // The front sets the size; the back takes the same width and hem, however its photo was framed.
-  const cuts = { front: await cutOut(front), back: await cutOut(back) }
+  const cuts = {}
+  for (const [side, photo] of Object.entries({ front, back })) {
+    try {
+      cuts[side] = await cutOut(photo)
+    } catch (e) {
+      throw Object.assign(e, { side })
+    }
+  }
   const { w, h } = cuts.front.box
   const k = Math.min(fit.w / w, fit.h / h) * SCALE
-  const place = { w: Math.round(w * k), bottom: Math.round(fit.top * SCALE) + Math.round(h * k) }
+  const place = { w: Math.round(w * k), bottom: fit.bottom ? Math.round(fit.bottom * SCALE) : Math.round(fit.top * SCALE) + Math.round(h * k) }
   for (const side of ['front', 'back']) {
     const r = finish(await layOut(cuts[side], place))
     masks[side] = r.mask

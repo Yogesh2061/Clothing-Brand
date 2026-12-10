@@ -12,6 +12,10 @@ export const rig = {
   yawSpeed: 0,
   yawGoal: 0 as number | null,
   dragging: false,
+  /** Asks for a frame. The stage only draws while something is moving. */
+  wake: () => {},
+  /** The shadows need drawing again. */
+  reshade: true,
   /** How close the view is, and the zoom it is easing towards. */
   zoom: 1,
   zoomGoal: 1,

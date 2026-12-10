@@ -1,21 +1,15 @@
-// Builds the shop's garment images from the photos in assets-src/products/<id>-front and <id>-back.
+// Builds the sample products' images from the photos in assets-src/products/<id>-front and <id>-back.
 //   npm run garments [id ...]
 import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { fits } from './garments/fits.mjs'
 import { fromPhotos } from './garments/photo.mjs'
 
 const IN = 'assets-src/products'
 const OUT = 'public/garments'
 
-// Where each piece sits on the 1000 x 1200 board: `top` is how far below the rail it starts.
-const tops = { top: 92, w: 860, h: 816 }
-const trousers = { top: 96, w: 600, h: 1036 }
-const fits = {
-  'zip-jacket': tops,
-  'boxy-tee': { top: 150, w: 800, h: 780 },
-  'straight-jean': trousers,
-  'pullover-hoodie': { top: 104, w: 860, h: 820 },
-  'cargo-pant': trousers,
-  'track-top': tops,
+const sorts = {
+  'zip-jacket': 'jacket', 'boxy-tee': 'tee', 'straight-jean': 'trousers',
+  'pullover-hoodie': 'hoodie', 'cargo-pant': 'trousers', 'track-top': 'jacket',
 }
 
 const files = await readdir(IN)
@@ -26,9 +20,9 @@ const photo = (id, side) => {
 }
 
 const only = process.argv.slice(2)
-for (const [id, fit] of Object.entries(fits)) {
+for (const [id, sort] of Object.entries(sorts)) {
   if (only.length && !only.includes(id)) continue
-  const r = await fromPhotos({ front: await photo(id, 'front'), back: await photo(id, 'back'), fit })
+  const r = await fromPhotos({ front: await photo(id, 'front'), back: await photo(id, 'back'), fit: fits[sort] })
   await writeFile(`${OUT}/${id}-front.webp`, r.front)
   await writeFile(`${OUT}/${id}-front-n.webp`, r.frontNormal)
   await writeFile(`${OUT}/${id}-back.webp`, r.back)

@@ -1,15 +1,16 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { brand } from '@/data/brand'
-import { productById } from '@/data/catalog'
 import { countOf, useBag } from '@/lib/bag'
-
-const links = [['products', 'Products'], ['outfit', 'Outfits'], ['sneakers', 'Sneakers']] as const
+import { linksFor } from '@/lib/sections'
+import { useProducts } from './Shop'
 
 export function Nav() {
+  const { products } = useProducts()
+  const links = useMemo(() => linksFor(products), [products])
   const count = useBag((s) => countOf(s.lines))
   const setOpen = useBag((s) => s.setOpen)
   const path = usePathname()
@@ -20,14 +21,17 @@ export function Nav() {
   const [hover, setHover] = useState<string>()
   const menu = useRef<HTMLDialogElement>(null)
 
-  useEffect(() => void useBag.persist.rehydrate(), [])
+  useEffect(() => {
+    // Anything taken off sale since the last visit leaves the bag.
+    Promise.resolve(useBag.persist.rehydrate()).then(() => useBag.getState().keepOnly(products))
+  }, [products])
   useEffect(() => {
     const on = () => {
       setScrolled(window.scrollY > 80)
       // The shop sign already says the name, so the bar waits until it has gone past.
       setOnSign(window.scrollY < window.innerHeight * 0.45)
       const line = window.innerHeight * 0.4
-      setSection(links.map(([id]) => id).filter((id) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < line).pop())
+      setSection(['outfit', 'sneakers'].filter((id) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < line).pop())
     }
     on()
     window.addEventListener('scroll', on, { passive: true })
@@ -36,10 +40,9 @@ export function Nav() {
       window.removeEventListener('scroll', on)
       window.removeEventListener('resize', on)
     }
-  }, [path])
+  }, [path, links])
 
-  const shown = productById(path.split('/').pop() ?? '')
-  const here = home ? section : shown && (shown.kind === 'sneakers' ? 'sneakers' : 'products')
+  const here = home ? section : path.split('/')[1]
   const lit = hover ?? here
   const shut = () => menu.current?.close()
 
@@ -50,8 +53,8 @@ export function Nav() {
         <span>Menu</span>
       </button>
       <nav className="nav-links" aria-label="Shop" onMouseLeave={() => setHover(undefined)}>
-        {links.map(([id, label]) => (
-          <Link key={id} href={`/#${id}`} aria-current={here === id || undefined} data-lit={lit === id || undefined} onMouseEnter={() => setHover(id)}>
+        {links.map(({ id, href, label }) => (
+          <Link key={id} href={href} aria-current={here === id || undefined} data-lit={lit === id || undefined} onMouseEnter={() => setHover(id)}>
             {label}
             {lit === id && <motion.span className="nav-tube" layoutId="nav-tube" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
           </Link>
@@ -78,9 +81,9 @@ export function Nav() {
       <dialog ref={menu} className="menu" aria-label="Menu">
         <button className="menu-close" onClick={shut}>Close</button>
         <ul>
-          {links.map(([id, label], i) => (
+          {links.map(({ id, href, label }, i) => (
             <li key={id} style={{ '--i': i } as React.CSSProperties}>
-              <Link href={`/#${id}`} onClick={shut}>{label}</Link>
+              <Link href={href} onClick={shut}>{label}</Link>
             </li>
           ))}
         </ul>

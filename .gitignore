@@ -23,6 +23,9 @@ Thumbs.db
 .vscode
 .idea
 
+# The shop’s own products and photos, kept on the server
+storage
+
 # Source material the site does not need to run
 assets-src
 docs

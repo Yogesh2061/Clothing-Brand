@@ -17,6 +17,7 @@ export function zoomTo(goal: number, x = rig.frame.x, y = rig.frame.y) {
   // Nearly out counts as out, so a phone's swipe goes back to scrolling the page.
   if (to < from && to < 1.1) to = 1
   rig.zoomGoal = to
+  rig.wake()
   const k = to / from
   const dx = x - rig.frame.x
   const dy = y - rig.frame.y

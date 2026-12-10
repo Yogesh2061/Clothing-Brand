@@ -2,13 +2,14 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { clothing, type Product } from '@/data/catalog'
+import type { Product } from '@/data/catalog'
+import { useProducts } from '@/components/shop/Shop'
 import { useStage, wrap } from '@/lib/stage'
 import { rig } from './rig'
 import { panTo, zoomBy, zoomTo } from './zoom'
 
 const stacked = '(max-width: 820px), (max-aspect-ratio: 19/20)'
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Frames the piece for the screen: right of the panel on desktop, above it on a phone. */
 export function Camera({ kind }: { kind: Product['kind'] }) {
@@ -19,14 +20,15 @@ export function Camera({ kind }: { kind: Product['kind'] }) {
     const aspect = size.width / size.height
     const tall = window.matchMedia(stacked).matches
     const t = Math.tan((15 * Math.PI) / 180)
-    const z = tall ? Math.max(7.2, (kind === 'sneakers' ? 3 : 2.7) / (2 * t * aspect)) : 7.25
+    const z = tall ? Math.max(7.2, (kind === 'sneakers' ? 3.7 : 2.7) / (2 * t * aspect)) : 7.25
     const h = 2 * t * z
-    const x = tall ? 0 : -Math.min(h * aspect * 0.1, 0.95)
+    const x = tall ? 0 : -Math.min(h * aspect * (kind === 'sneakers' ? 0.14 : 0.1), kind === 'sneakers' ? 1.15 : 0.95)
     camera.fov = 30
     camera.aspect = aspect
     if (kind === 'sneakers') {
-      camera.position.set(x, 1.05, z)
-      camera.rotation.set(-0.15, 0, 0)
+      // Looking down, so the record reads as a record.
+      camera.position.set(x, z * Math.tan(0.34) - 0.42, z)
+      camera.rotation.set(-0.34, 0, 0)
     } else {
       camera.position.set(x, tall ? 2.35 - h / 2 : 0.06, z)
       camera.rotation.set(0, 0, 0)
@@ -42,7 +44,7 @@ export function Camera({ kind }: { kind: Product['kind'] }) {
 
   // Zooms the lens instead of moving the camera, so close-ups do not distort or clip into the cloth.
   useFrame((_, dt) => {
-    const k = calm() ? 1 : 1 - Math.exp(-12 * dt)
+    const k = calm() ? 1 : 1 - Math.exp(-12 * Math.min(dt, 1 / 30))
     rig.zoom += (rig.zoomGoal - rig.zoom) * k
     rig.panX += (rig.panGoalX - rig.panX) * k
     rig.panY += (rig.panGoalY - rig.panY) * k
@@ -58,8 +60,24 @@ export function Camera({ kind }: { kind: Product['kind'] }) {
 
 /** Moves the rail to the chosen piece and turns whatever is on show. */
 export function Drive({ product }: { product: Product }) {
+  const { clothing } = useProducts()
+  const gl = useThree((s) => s.gl)
+  const invalidate = useThree((s) => s.invalidate)
   const shown = useRef<string | null>(null)
   const turns = useRef(useStage.getState().turns)
+  const turned = useRef(0)
+  const wasPlaying = useRef(false)
+
+  useEffect(() => {
+    rig.wake = () => invalidate()
+    rig.reshade = true
+    gl.shadowMap.autoUpdate = false
+    const unsubscribe = useStage.subscribe(rig.wake)
+    return () => {
+      unsubscribe()
+      rig.wake = () => {}
+    }
+  }, [gl, invalidate])
 
   useEffect(() => {
     const first = shown.current === null
@@ -70,21 +88,21 @@ export function Drive({ product }: { product: Product }) {
       let by = wrap(clothing.indexOf(product) - rig.slot, n)
       if (by > n / 2) by -= n
       rig.slot += by
+      // Only the neighbours are hung up, so a long jump arrives from next door.
       if (first || calm()) rig.offset = rig.slot
+      else if (Math.abs(by) > 1) rig.offset = rig.slot - Math.sign(by)
     }
     rig.yawSpeed = 0
     zoomTo(1)
-    if (calm()) rig.yaw = rig.yawGoal = restOf(product)
-    else if (product.kind === 'sneakers' && !first) {
-      rig.yawGoal = restOf(product) + Math.PI * 2 * (Math.floor(rig.yaw / (Math.PI * 2)) + 1)
-    } else {
-      rig.yaw = restOf(product) - 1.5
-      rig.yawGoal = restOf(product)
-    }
-  }, [product])
+    rig.yawGoal = restOf(product)
+    // Garments swing in. Sneakers arrive with most of a turn still to run.
+    rig.yaw = calm() ? rig.yawGoal : rig.yawGoal - (product.kind === 'sneakers' ? 5 : 1.5)
+    rig.wake()
+  }, [product, clothing])
 
   useFrame((_, frame) => {
     const dt = Math.min(frame, 1 / 30)
+    const was = { offset: rig.offset }
     rig.speed += ((rig.slot - rig.offset) * 22 - rig.speed * 9) * dt
     rig.offset += rig.speed * dt
 
@@ -95,21 +113,43 @@ export function Drive({ product }: { product: Product }) {
       rig.yawGoal = from + Math.PI
       if (calm()) rig.yaw = rig.yawGoal
     }
-    if (rig.dragging) return
-
-    if (rig.yawGoal === null) {
-      rig.yaw += rig.yawSpeed * dt
-      rig.yawSpeed *= Math.exp(-2.1 * dt)
-      // It stays where you leave it.
-      return
+    const { playing } = useStage.getState()
+    if (wasPlaying.current && !playing) {
+      // The motor stops: run on to where the piece looks its best.
+      const rest = restOf(product)
+      rig.yawGoal = rest + Math.ceil((rig.yaw - rest) / (Math.PI * 2)) * Math.PI * 2
     }
-    rig.yawSpeed += ((rig.yawGoal - rig.yaw) * 13 - rig.yawSpeed * 6.6) * dt
-    rig.yaw += rig.yawSpeed * dt
+    wasPlaying.current = playing
+    if (rig.dragging) rig.yawSpeed = 0
+    else if (playing) {
+      rig.yawGoal = null
+      rig.yawSpeed += (0.9 - rig.yawSpeed) * (1 - Math.exp(-2.4 * dt))
+      rig.yaw += rig.yawSpeed * dt
+    }
+    else {
+      if (rig.yawGoal === null) rig.yawSpeed *= Math.exp(-2.1 * dt)
+      else rig.yawSpeed += ((rig.yawGoal - rig.yaw) * 13 - rig.yawSpeed * 6.6) * dt
+      // Let go without a push, it stays where you leave it.
+      rig.yaw += rig.yawSpeed * dt
+    }
+
+    const still =
+      !playing &&
+      Math.abs(rig.speed) + Math.abs(rig.slot - rig.offset) + Math.abs(rig.yawSpeed) < 0.003 &&
+      Math.abs(rig.zoomGoal - rig.zoom) + Math.abs(rig.panGoalX - rig.panX) + Math.abs(rig.panGoalY - rig.panY) < 0.001 &&
+      (rig.yawGoal === null || Math.abs(rig.yawGoal - rig.yaw) < 0.002)
+    if (!still) invalidate()
+    if (rig.reshade || rig.yaw !== turned.current || rig.offset !== was.offset) {
+      gl.shadowMap.needsUpdate = true
+      rig.reshade = false
+      turned.current = rig.yaw
+    }
   }, -1)
   return null
 }
 
-const restOf = (p: Product) => (p.kind === 'sneakers' ? 0.5 : 0)
+/** The angle a piece looks best at. */
+export const restOf = (p: Product) => (p.kind === 'clothing' ? 0 : p.variant ? 0.5 : 0.25)
 
 /**
  * Hands on the piece. Drag sideways to turn it. Zoom with the wheel, a pinch or a double click, then drag up and down to look around.
@@ -135,6 +175,7 @@ export function Turn() {
       panTo(beforeX + (2 * dx) / el.clientWidth, beforeY - (2 * dy) / el.clientHeight)
       rig.panX += rig.panGoalX - beforeX
       rig.panY += rig.panGoalY - beforeY
+      rig.wake()
     }
     const pinch = () => {
       const [a, b] = [...held.values()]
@@ -178,6 +219,7 @@ export function Turn() {
       v = v * 0.5 + (turned / Math.max(1, e.timeStamp - t)) * 500
       t = e.timeStamp
       rig.yaw += turned
+      rig.wake()
       if (rig.zoomGoal > 1) moveView(0, dy)
     }
     const up = (e: PointerEvent) => {
@@ -189,6 +231,7 @@ export function Turn() {
         return
       }
       rig.dragging = false
+      rig.wake()
       rig.yawSpeed = calm() || e.timeStamp - t > 80 ? 0 : THREE.MathUtils.clamp(v, -14, 14)
       el.style.cursor = 'grab'
     }

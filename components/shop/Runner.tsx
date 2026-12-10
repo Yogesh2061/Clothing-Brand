@@ -2,21 +2,27 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { hrefOf, sneakers } from '@/data/catalog'
+import { hrefOf } from '@/data/catalog'
 import { money } from '@/data/brand'
+import { useProducts } from './Shop'
 
-const swatch: Record<string, string> = { midnight: '#1b86c4', beach: '#d9b1b1', street: '#242424' }
-
-/** One sneaker, huge, in front of its own name. Picking a colour drives the shoe across. */
+/** One sneaker, huge, in front of its own name. Picking another drives it across. */
 export function Runner() {
+  const { sneakers } = useProducts()
   const [at, setAt] = useState(0)
   const still = useReducedMotion()
-  const shoe = sneakers[at]
+  const shoe = sneakers[at] ?? sneakers[0]
+  if (!shoe) return null
+  // "Bar Runner Cobalt", called Cobalt for short, is written across the wall as BAR RUNNER.
+  const ending = ` ${shoe.short}`.toLowerCase()
+  const words = (shoe.name.toLowerCase().endsWith(ending) ? shoe.name.slice(0, -ending.length) : shoe.name).split(/\s+/)
+  const mid = Math.ceil(words.length / 2)
+  const [left, right] = [words.slice(0, mid).join(' '), words.slice(mid).join(' ')]
   return (
     <section className="runner" id="sneakers">
       <div className="runner-plaster" aria-hidden />
-      <h2 className="runner-name">
-        <span>Bar</span> <span>Runner</span>
+      <h2 className="runner-name" style={{ '--fit': Math.min(1, 9.5 / (left.length + right.length)) } as React.CSSProperties}>
+        <span>{left}</span> {right && <span>{right}</span>}
       </h2>
       <div className="runner-floor">
         <AnimatePresence mode="popLayout" initial={false}>
@@ -34,16 +40,16 @@ export function Runner() {
         </AnimatePresence>
       </div>
       <div className="runner-foot">
-        <p>One-piece knit on a thick foam sole, in three colours.</p>
-        <fieldset className="swatches">
+        <p>{shoe.line}</p>
+        {sneakers.length > 1 && <fieldset className="swatches">
           <legend>{shoe.short}</legend>
           {sneakers.map((p, i) => (
             <label key={p.id}>
-              <input type="radio" name="runner" checked={i === at} onChange={() => setAt(i)} aria-label={p.short} />
-              <span style={{ background: swatch[p.variant!] }} />
+              <input type="radio" name="runner" checked={p === shoe} onChange={() => setAt(i)} aria-label={p.name} />
+              <span><img src={p.front} alt="" width={1200} height={860} /></span>
             </label>
           ))}
-        </fieldset>
+        </fieldset>}
         <Link className="solid" href={hrefOf(shoe)}>View {shoe.short}, {money(shoe.price)}</Link>
       </div>
     </section>
