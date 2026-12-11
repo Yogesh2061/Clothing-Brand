@@ -52,6 +52,12 @@ export async function deleteProduct(id: string) {
   redirect('/admin')
 }
 
+export async function deleteMessage(id: number) {
+  await requireAdmin()
+  store.deleteMessage(id)
+  refresh()
+}
+
 export async function deleteSamples() {
   await requireAdmin()
   store.deleteSamples()

@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { brand } from '@/data/brand'
 import { countOf, useBag } from '@/lib/bag'
 import { linksFor } from '@/lib/sections'
+import { Search } from './Search'
 import { useProducts } from './Shop'
 
 export function Nav() {
@@ -61,8 +62,11 @@ export function Nav() {
         ))}
       </nav>
       <Link href="/" className="nav-name">{brand.name}</Link>
+      <div className="nav-right">
+      <Search />
       <button className="nav-bag" onClick={() => setOpen(true)} aria-label={`Open bag, ${count} ${count === 1 ? 'item' : 'items'}`}>
-        <span>Bag</span>
+        <svg className="nav-sack" width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden><path d="M2 7h16l-1 13H3zM6.5 9V5a3.5 3.5 0 0 1 7 0v4" /></svg>
+        <span className="nav-word">Bag</span>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
             key={count}
@@ -77,6 +81,7 @@ export function Nav() {
           </motion.span>
         </AnimatePresence>
       </button>
+      </div>
 
       <dialog ref={menu} className="menu" aria-label="Menu">
         <button className="menu-close" onClick={shut}>Close</button>

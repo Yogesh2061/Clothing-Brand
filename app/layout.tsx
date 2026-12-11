@@ -7,11 +7,11 @@ const text = Schibsted_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600
 const neon = Yellowtail({ subsets: ['latin'], weight: '400', variable: '--font-neon' })
 
 export const metadata: Metadata = { title: brand.title, description: brand.description }
-export const viewport: Viewport = { themeColor: '#0d0405' }
+export const viewport: Viewport = { themeColor: '#0d0405', viewportFit: 'cover' }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${text.variable} ${neon.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${text.variable} ${neon.variable}`}>
       <body>{children}</body>
     </html>
   )

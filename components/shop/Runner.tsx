@@ -1,4 +1,5 @@
 'use client'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
@@ -46,7 +47,7 @@ export function Runner() {
           {sneakers.map((p, i) => (
             <label key={p.id}>
               <input type="radio" name="runner" checked={p === shoe} onChange={() => setAt(i)} aria-label={p.name} />
-              <span><img src={p.front} alt="" width={1200} height={860} /></span>
+              <span><Image src={p.front} alt="" width={100} height={72} /></span>
             </label>
           ))}
         </fieldset>}

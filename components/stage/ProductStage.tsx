@@ -1,8 +1,9 @@
 'use client'
 import dynamic from 'next/dynamic'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { Component, useCallback, useEffect, useState } from 'react'
+import { Component, useCallback, useEffect, useRef, useState } from 'react'
 import { hrefOf, type Kind, type Product } from '@/data/catalog'
 import { tone, useTints } from '@/lib/tint'
 import { MAX_ZOOM, useStage, wrap } from '@/lib/stage'
@@ -51,6 +52,8 @@ export function ProductStage({ kind }: { kind: Kind }) {
   const handled = useStage((s) => s.handled)
   const playing = useStage((s) => s.playing)
   const [lit, setLit] = useState(false)
+  const [go, setGo] = useState(false)
+  const crate = useRef<HTMLElement>(null)
   const onReady = useCallback(() => setLit(true), [])
 
   const at = product ? products.indexOf(product) : 0
@@ -74,27 +77,46 @@ export function ProductStage({ kind }: { kind: Kind }) {
 
   useEffect(() => () => useStage.setState({ playing: false }), [])
 
+  // The page comes first. The 3D waits until the browser has a moment to spare.
+  useEffect(() => {
+    // Safari has no idle callback.
+    if (!('requestIdleCallback' in window)) {
+      const t = setTimeout(() => setGo(true), 250)
+      return () => clearTimeout(t)
+    }
+    const t = requestIdleCallback(() => setGo(true), { timeout: 1500 })
+    return () => cancelIdleCallback(t)
+  }, [])
+
+  // Keeps the chosen pair in sight when the crate is wider than the screen.
+  const id = product?.id
+  useEffect(() => {
+    const box = crate.current
+    const now = box?.querySelector<HTMLElement>('[aria-current]')
+    if (box && now) box.scrollTo({ left: now.offsetLeft - (box.clientWidth - now.offsetWidth) / 2, behavior: 'smooth' })
+  }, [id])
+
   if (!product) return null
   return (
     <section className="stage" data-kind={kind} data-ready={lit}>
       {/* Shown until the 3D room is ready, and kept if it never is. */}
       <img className="stage-still" src={product.front} alt={product.name} data-kind={product.kind} />
       <StillInstead>
-        {deck ? <DeckCanvas product={product} tintOf={tintOf} onReady={onReady} /> : <RailCanvas product={product} onReady={onReady} />}
+        {go && (deck ? <DeckCanvas product={product} tintOf={tintOf} onReady={onReady} /> : <RailCanvas product={product} onReady={onReady} />)}
       </StillInstead>
       <div className="stage-shade" aria-hidden />
-      <BuyPanel product={product} />
+      <BuyPanel product={product} onSwipe={products.length > 1 ? (by) => router.push(hrefOf(by > 0 ? next : prev), { scroll: false }) : undefined} />
       <p className="hint" data-gone={handled || undefined}>
         <span className="hint-mouse">Drag to {deck ? 'spin the record' : 'turn'}, scroll up to zoom</span>
         <span className="hint-touch">Drag to {deck ? 'spin' : 'turn'}, pinch to zoom</span>
       </p>
       <div className="picker">
         {deck && products.length > 1 && (
-          <nav className="crate" aria-label="Sneakers">
+          <nav className="crate" ref={crate} aria-label="Sneakers">
             {products.map((p) => (
               <Link key={p.id} href={hrefOf(p)} scroll={false} aria-label={p.name} aria-current={p === product ? 'page' : undefined} style={{ '--c': tone(tintOf(p.id), 0.36), '--d': tone(tintOf(p.id), 0.2) } as React.CSSProperties}>
                 <span className="crate-disc" />
-                <span className="crate-sleeve"><img src={p.front} alt="" width={1200} height={860} /></span>
+                <span className="crate-sleeve"><Image src={p.front} alt="" width={120} height={86} /></span>
               </Link>
             ))}
           </nav>

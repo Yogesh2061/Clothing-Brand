@@ -1,5 +1,6 @@
 'use client'
 import { useMemo, useRef, useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { hrefOf } from '@/data/catalog'
@@ -97,7 +98,7 @@ function Dresser({ parts }: { parts: Part[] }) {
                 {part.list.map((p, k) => (
                   <label key={p.id}>
                     <input type="radio" name={`outfit-${part.key}`} checked={k === at[i]} onChange={() => show(i, k, k > at[i] ? 1 : -1)} aria-label={p.name} />
-                    <span><img src={p.front} alt="" width={1200} height={part.key === 'shoe' ? 860 : 1440} /></span>
+                    <span><Image src={p.front} alt="" width={100} height={part.key === 'shoe' ? 72 : 120} /></span>
                   </label>
                 ))}
               </fieldset>

@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLoader, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { rig } from './rig'
@@ -64,7 +64,19 @@ type WallProps = { map: THREE.Texture; normalMap: THREE.Texture }
 /** Nothing about the lit wall ever moves except the shadow on it, so it is painted once and reused as a plain picture. */
 function Wall({ map, normalMap }: WallProps) {
   const gl = useThree((s) => s.gl)
-  const painted = useMemo(() => {
+  const [painted, setPainted] = useState<THREE.Texture>()
+  const [spoilt, setSpoilt] = useState(0)
+
+  // Phones can take the graphics card away from a page in the background, and the painting goes with it.
+  useEffect(() => {
+    const el = gl.domElement
+    const back = () => setSpoilt((n) => n + 1)
+    el.addEventListener('webglcontextrestored', back)
+    return () => el.removeEventListener('webglcontextrestored', back)
+  }, [gl])
+
+  // Painted and thrown away in the same effect, so whenever React throws one away it paints another.
+  useEffect(() => {
     const scene = new THREE.Scene()
     const plane = new THREE.PlaneGeometry(WALL.w, WALL.h)
     const plaster = new THREE.MeshLambertMaterial({ map, normalMap, normalScale: wallBump, color: look.wall })
@@ -88,16 +100,17 @@ function Wall({ map, normalMap }: WallProps) {
     gl.setRenderTarget(before)
     plane.dispose()
     plaster.dispose()
-    return target
-  }, [gl, map, normalMap])
-  useEffect(() => () => painted.dispose(), [painted])
+    setPainted(target.texture)
+    rig.wake()
+    return () => target.dispose()
+  }, [gl, map, normalMap, spoilt])
 
   return (
     <group position={[0, WALL.y, WALL.z]}>
-      <mesh>
+      {painted && <mesh>
         <planeGeometry args={[WALL.w, WALL.h]} />
-        <meshBasicMaterial map={painted.texture} />
-      </mesh>
+        <meshBasicMaterial map={painted} />
+      </mesh>}
       <mesh position={[0, -0.2, 0.01]} receiveShadow>
         <planeGeometry args={[5, 5]} />
         <shadowMaterial opacity={0.8} />

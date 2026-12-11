@@ -1,4 +1,5 @@
 'use client'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
@@ -46,7 +47,7 @@ export function BagDrawer() {
                 if (!p) return null
                 return (
                   <li key={l.id + l.size}>
-                    <Link href={hrefOf(p)} tabIndex={-1} aria-hidden><img src={p.front} alt="" width={84} height={84} /></Link>
+                    <Link href={hrefOf(p)} tabIndex={-1} aria-hidden><Image src={p.front} alt="" width={84} height={84} /></Link>
                     <div>
                       <Link href={hrefOf(p)}>{p.name}</Link>
                       <p>Size {l.size}</p>

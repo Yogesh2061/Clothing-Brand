@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { connection } from 'next/server'
 import { types, type Product, type ProductType } from '@/data/catalog'
 import { samples } from '@/data/samples'
+import type { Message } from './message'
 
 /** Everything the shop owns lives in this one folder. Back it up by copying it. */
 export const storage = process.env.DATA_DIR || join(/* turbopackIgnore: true */ process.cwd(), 'storage')
@@ -49,7 +50,10 @@ function db() {
     samples.forEach((s, i) =>
       add.run(s.id, s.type, s.name, s.short, s.price, s.line, JSON.stringify(s.sizes), JSON.stringify(s.details), s.variant ?? null, SAMPLE, i),
     )
-    d.exec('PRAGMA user_version = 1')
+  }
+  if (version < 2) {
+    d.exec('CREATE TABLE messages (id INTEGER PRIMARY KEY, sent INTEGER NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, body TEXT NOT NULL)')
+    d.exec('PRAGMA user_version = 2')
   }
   d.exec('COMMIT')
   return (held.shopDb = d)
@@ -133,6 +137,12 @@ export function moveProduct(id: string, by: -1 | 1) {
   ids.forEach((x, i) => set.run(i, x))
   db().exec('COMMIT')
 }
+
+/** What customers have written from the contact page, newest first. */
+export const allMessages = () => db().prepare('SELECT * FROM messages ORDER BY id DESC').all() as unknown as (Message & { id: number; sent: number })[]
+export const addMessage = (m: Message) => void db().prepare('INSERT INTO messages (sent, name, email, body) VALUES (?, ?, ?, ?)').run(Date.now(), m.name, m.email, m.body)
+export const deleteMessage = (id: number) => void db().prepare('DELETE FROM messages WHERE id = ?').run(id)
+export const messagesSince = (time: number) => (db().prepare('SELECT COUNT(*) AS n FROM messages WHERE sent > ?').get(time) as { n: number }).n
 
 /** Photo folders some product is using. */
 export const photosInUse = () => new Set(rows().map((r) => r.photos))

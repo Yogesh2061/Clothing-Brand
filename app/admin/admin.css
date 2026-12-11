@@ -46,6 +46,13 @@ h1 { font-size: clamp(40px, 5vw, 56px); overflow-wrap: anywhere; }
 .row-words strong { font-weight: 600; font-size: 17px; }
 .row-words span { color: var(--soft); font-size: 14px; }
 .row-price { font-variant-numeric: tabular-nums; font-weight: 500; }
+.msg { padding: 18px 0 6px; border-bottom: 1px solid var(--line); }
+.msg-head strong { font-weight: 600; font-size: 17px; margin-right: 8px; }
+.msg-head time { color: var(--soft); font-size: 14px; }
+.msg-body { margin-top: 6px; max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; overflow-wrap: anywhere; }
+.msg-foot a { color: var(--red); }
+@media (max-width: 480px) { .top { gap: 12px; font-size: 14px; white-space: nowrap; } .top .mark { font-size: 21px; } }
 .pic { flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 8px; background: radial-gradient(circle, #ff8a5c, #d5482d 34%, #8f241d 66%, #43110f 112%); }
 .pic img { width: 60px; height: 64px; object-fit: contain; }
 
